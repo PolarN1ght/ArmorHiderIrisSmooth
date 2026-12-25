@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "armorhider_iris_smooth",
+	"version": "${version}",
+	"name": "Armor Hider Iris Smooth",
+	"description": "让 Armor Hider 在 Iris 光影下使用平滑的普通半透明，而不是抖动（dithering）导致的黑色块/黑边。纯客户端、不改 Armor Hider 配置。",
+	"authors": [
+		"dsh"
+	],
+	"license": "MIT",
+	"environment": "client",
+	"mixins": [
+		"armorhider-iris-smooth.mixins.json"
+	],
+	"entrypoints": {
+		"client": [
+			"com.armorhideririssmooth.ArmorHiderIrisSmooth"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"armor-hider": "*"
+	},
+	"suggests": {
+		"iris": "*"
+	}
+}

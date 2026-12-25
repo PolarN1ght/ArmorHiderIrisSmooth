@@ -1,0 +1,80 @@
+import java.security.MessageDigest
+import java.nio.file.Files
+
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base {
+	archivesName = "ArmorHiderIrisSmooth"
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	// Compile-time only: these are provided by the user's installed Armor Hider / Eunomia mods.
+	compileOnly files("libs/armor-hider-0.17.0+26.3.jar", "libs/eunomia.jar")
+}
+
+processResources {
+	inputs.property "version", project.version
+	filesMatching("fabric.mod.json") {
+		expand "version": project.version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.debugOptions.debugLevel = 'source,lines'
+	it.options.compilerArgs.add('-proc:none')
+	it.options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+	enabled = false
+}
+
+jar {
+	archiveFileName = "ArmorHiderIrisSmooth-${project.version}-fabric-26.3.jar"
+}
+
+// Build-only mod dependencies. They are installed separately by players.
+def modBinaries = [
+    'armor-hider-0.17.0+26.3.jar': ['https://cdn.modrinth.com/data/GgG2my3y/versions/d47ejoP8/armor-hider-fabric-0.17.0%2B26.3.jar',
+        '8fc6fc111a0d9dd225d74773ebd0fa0ecfa3e979ce26a5f793f6b0d18c5556e2'],
+    'eunomia.jar': ['https://cdn.modrinth.com/data/BvzQw4wL/versions/2EJHmCx8/eunomia-fabric-0.3.19%2B26.3.jar',
+        '803c5150850d69104c3830d42013121007dbf2d4c3dbba3bde81b6220f7e346c']
+]
+def prepareMods = tasks.register('prepareModDependencies') {
+    doLast {
+        def digest = { File f ->
+            MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
+        }
+        modBinaries.each { name, info ->
+            def (url, expected) = info
+            File target = rootProject.file("libs/${name}")
+            if (!target.exists()) {
+                if (gradle.startParameter.offline) {
+                    throw new GradleException("Missing ${name}. Place ${url} in libs/ or build online.")
+                }
+                target.parentFile.mkdirs()
+                File pending = File.createTempFile('download-', '.tmp', target.parentFile)
+                try {
+                    def request = URI.create(url).toURL().openConnection()
+                    request.connectTimeout = 15000
+                    request.readTimeout = 60000
+                    request.setRequestProperty('User-Agent', "PolarN1ght/${rootProject.name} Gradle build")
+                    request.inputStream.withCloseable { input ->
+                        pending.withOutputStream { it << input }
+                    }
+                    if (digest(pending) != expected) throw new GradleException("Unexpected SHA-256 for ${name}")
+                    Files.move(pending.toPath(), target.toPath())
+                } finally {
+                    pending.delete()
+                }
+            }
+            if (digest(target) != expected) throw new GradleException("Verify libs/${name} against ${url}")
+        }
+    }
+}
+tasks.named('compileJava') { dependsOn prepareMods }
